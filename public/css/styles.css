@@ -176,6 +176,13 @@ html[dir="rtl"] .link-all:hover svg { transform: translateX(-3px) scaleX(-1); }
 }
 .logo .sub { font-size: 8px; letter-spacing: .5em; color: var(--muted); margin-left: .5em; }
 
+/* Header logo — the new metallic Veloce emblem asset (transparent PNG).
+   The footer keeps the classic mark + wordmark; only the header uses the
+   provided image, shown at its native aspect ratio (no cropping/distortion). */
+.header-logo { display: block; padding-bottom: 0; }
+.header-logo::after { display: none; }
+.header-logo .logo-img { display: block; height: 46px; width: auto; max-width: 100%; }
+
 .nav { display: flex; align-items: center; gap: 36px; }
 .nav a {
   font-size: 12.5px; font-weight: 500; letter-spacing: .13em;
@@ -1216,6 +1223,23 @@ html[dir="rtl"] .hero-copy .eyebrow::before { order: 2; }
   .nav { display: none; }
   .mobile-toggle { display: block; }
   .header-inner { height: 56px; gap: 6px; padding: 0 12px; }
+
+  /* ---- Mobile header layout: hamburger + language selector on the left,
+         the new Veloce logo centered over the ENTIRE header, search + cart
+         on the right. The logo is taken out of the flex flow and pinned to
+         the header's center, so it is centered on the full header width —
+         not merely in the space left between the side elements. ---- */
+  .header-inner { position: relative; justify-content: flex-start; }
+  .header-actions { display: contents; }
+  .mobile-toggle { order: 1; flex-shrink: 0; }
+  .lang-switch { order: 2; flex-shrink: 0; margin-inline-start: 0; }
+  .header-search { order: 3; margin-inline-start: auto; flex-shrink: 0; }
+  #cart-btn { order: 4; flex-shrink: 0; }
+  .header-logo {
+    position: absolute; inset-block-start: 50%; inset-inline-start: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .header-logo .logo-img { height: 34px; }
   .nav-mobile {
     position: fixed; top: 0; left: 0; height: 100vh; width: 300px; background: #ffffff; z-index: 300;
     transform: translateX(-100%); transition: transform .3s; padding: 20px; box-shadow: var(--shadow-lg);

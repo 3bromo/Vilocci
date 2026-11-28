@@ -1941,10 +1941,7 @@
     return `<header class="header" id="header">
       <div class="container header-inner">
         <button class="mobile-toggle" id="menu-btn" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
-        <a class="logo" href="#/">
-          <span class="mark">${VEL.logoMark(26, '#B8862E')}</span>
-          <span class="word">VELOCE</span>
-        </a>
+        <a class="logo header-logo" href="#/"><img class="logo-img" src="/img/veloce-logo.png" alt="VELOCE" width="1255" height="1255"></a>
         <nav class="nav">
           ${navLinks.map(l => l[1] === '#/customize'
             ? `<a href="${l[1]}" data-nav="${l[0]}" class="nav-customize">${l[0]}</a>`
