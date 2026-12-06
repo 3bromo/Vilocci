@@ -98,7 +98,7 @@ Both files are published at the site root (previously 404):
 
 ## Step 6 — Testing
 
-`test/tracking.js` (`npm run test:tracking`) drives the real storefront in jsdom against the real server on a scratch datastore, capturing every `fbq()` and `gtag()` call and asserting the guide's acceptance checks. **Result: 43 passed, 0 failed.**
+`test/tracking.js` (`npm run test:tracking`) drives the real storefront in jsdom against the real server on a scratch datastore, capturing every `fbq()` and `gtag()` call and asserting the guide's acceptance checks. **Result: 49 passed, 0 failed.**
 
 Verified:
 - Initial `PageView` (Meta) + `page_view` (GA4) — exactly one each, not duplicated on first load; `send_page_view: false` confirmed.
@@ -108,6 +108,7 @@ Verified:
 - `AddToCart` / `add_to_cart` with correct value (`price × qty`), quantity and `EGP`.
 - `InitiateCheckout` / `begin_checkout` — fires once per checkout visit, not duplicated on re-entry.
 - `Purchase` / `purchase` — fires exactly once, `eventID` = order id, `transaction_id` = order id, `value` equals the order total shown to the customer, correct product ids and `EGP`; **not** re-fired by rendering or revisiting `#/success`.
+- **Purchase deduplication** — submit button is disabled while an order is in flight (no double-submit); exactly one order posted and one Purchase fired per submission; a page **reload** of `#/success` fires **no** Purchase; a fresh load of `#/checkout` fires **no** Purchase.
 - `Lead` / `generate_lead` — fires once, `eventID` = server request id.
 - **No customer personal data** in any Meta or GA4 event.
 - **Store works with the tracker blocked** (`tracking.js` not loaded): `vtrack` is undefined, add-to-cart still succeeds, no conversion events fire (only the inline Pixel base `PageView`).
@@ -122,3 +123,16 @@ External verification (Meta Pixel Helper, Meta Events Manager Test Events, GA4 D
 ## Deployment readiness
 
 The code changes are complete, tested, and the production build (`npm run build`) passes. **The remaining actions before/around deployment are DNS/Search Console only** (add the TXT record, then verify), plus the standard external test-event confirmation on the live site. No code blockers remain.
+
+### Review / preview status (production-readiness review)
+
+- **Review branch:** the full implementation is committed and pushed to `arena/7dece22a-vilocci` on GitHub (branch of `main` at `e1bfe76c…`). Reviewable at: https://github.com/3bromo/Vilocci/tree/arena/7dece22a-vilocci
+- **Vercel preview deployment: NOT created.** The connected Vercel app's API token is invalid / lacks the required scope (`validate_credential` → "Invalid credentials"; all project/deployment calls → "Access denied"). **The user must reconnect/refresh the Vercel token in Arena before a preview deployment can be created.** No production deployment was made (per the user's explicit instruction).
+- **Production deployment: NOT performed.** Waiting on user approval.
+
+### Manual configuration still required
+
+1. **Vercel token** — reconnect Vercel in Arena so a preview (and later production) deployment can be created.
+2. **DNS TXT record** — add `TXT` `@` = `google-site-verification=ZGR3ZLQfieu-nCHFpDHB92pkmJpF817vXrEx3eYr7Kk` (do not touch SPF/DKIM), then verify in Search Console.
+3. **External platform verification** — on the live site, confirm the events actually arrive via Meta Pixel Helper / Events Manager Test Events and GA4 DebugView.
+4. **(SEO, separate task)** — path-based URLs with prerendering so product/category pages become indexable; sitemap `<url>` entries per real page.
