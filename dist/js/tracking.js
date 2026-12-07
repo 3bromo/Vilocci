@@ -47,32 +47,32 @@
     viewContent: function (id, name, price) {
       fb('ViewContent', { content_ids: [String(id)], content_name: name,
                           content_type: 'product', value: price, currency: CUR });
-      ga('view_item', { currency: CUR, value: price,
+      ga('view_item', { page_location: location.href, currency: CUR, value: price,
                         items: [{ item_id: String(id), item_name: name, price: price }] });
     },
     addToCart: function (id, name, price, qty) {
       var value = price * qty;
       fb('AddToCart', { content_ids: [String(id)], content_name: name,
                         content_type: 'product', value: value, currency: CUR });
-      ga('add_to_cart', { currency: CUR, value: value,
+      ga('add_to_cart', { page_location: location.href, currency: CUR, value: value,
                           items: [{ item_id: String(id), item_name: name,
                                     price: price, quantity: qty }] });
     },
     initiateCheckout: function (ids, value, numItems) {
       fb('InitiateCheckout', { content_ids: ids.map(String), content_type: 'product',
                                num_items: numItems, value: value, currency: CUR });
-      ga('begin_checkout', { currency: CUR, value: value, items: items(ids) });
+      ga('begin_checkout', { page_location: location.href, currency: CUR, value: value, items: items(ids) });
     },
     purchase: function (orderId, ids, value, numItems) {
       // eventID = order id: used later to de-duplicate with server-side events
       fb('Purchase', { content_ids: ids.map(String), content_type: 'product',
                        num_items: numItems, value: value, currency: CUR }, orderId);
-      ga('purchase', { transaction_id: String(orderId), currency: CUR,
-                       value: value, items: items(ids) });
+      ga('purchase', { page_location: location.href, transaction_id: String(orderId),
+                       currency: CUR, value: value, items: items(ids) });
     },
     lead: function (requestId) {
       fb('Lead', { content_name: 'customize_request' }, requestId);
-      ga('generate_lead', { currency: CUR });
+      ga('generate_lead', { page_location: location.href, currency: CUR });
     }
   };
   // SPA page views: first load + every hash route change
