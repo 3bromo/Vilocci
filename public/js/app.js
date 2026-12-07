@@ -3645,12 +3645,15 @@
         // <-- ADD (tracking Purchase / purchase). Fires ONLY from this success
         // callback — i.e. once the server confirmed the order — never from the
         // #/success render, so a refresh or language switch cannot count it again.
-        // eventID = order id; value = final order total in EGP (after discount,
-        // delivery and coating fee). No customer personal data is sent.
+        // eventID = order id; value = the AUTHORITATIVE order total in EGP returned
+        // by the server (j.total), not the client-side cart total — the server
+        // re-validates and re-prices (discount code, coating eligibility, delivery),
+        // so its returned total is the amount actually charged. No customer
+        // personal data is sent.
         if (window.vtrack) window.vtrack.purchase(
           j.orderId,
           totals.items.map(i => i.productId),
-          totals.total,
+          j.total,
           totals.items.reduce((s, i) => s + i.qty, 0)
         );
         state.lastOrder = {

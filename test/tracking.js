@@ -82,7 +82,7 @@ const gaEvent = (calls) => calls.filter((c) => c.method === 'event')
   .map((c) => ({ ev: c.args[1], data: c.args[2] || {} }));
 const countOf = (arr, ev) => arr.filter((e) => e.ev === ev).length;
 
-async function boot({ payload, cart, hash = '#/', lang = 'en', withTracker = true }) {
+async function boot({ payload, cart, hash = '#/', lang = 'en', withTracker = true, serverTotal = 999 }) {
   const metaCalls = [];
   const gaCalls = [];
   const captured = { orderPosts: [], customizePosts: [] };
@@ -101,7 +101,11 @@ async function boot({ payload, cart, hash = '#/', lang = 'en', withTracker = tru
         if (url.indexOf('/api/data') >= 0) return Promise.resolve({ ok: true, json: () => Promise.resolve(payload) });
         if (url.indexOf('/api/orders') >= 0) {
           try { captured.orderPosts.push(JSON.parse((o && o.body) || '{}')); } catch (e) { captured.orderPosts.push({}); }
-          return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true, orderId: 'ORD-TEST-001', total: 999, paymentStatus: 'Not Required' }) });
+          // The server re-validates and re-prices the order; the total it returns
+          // is the AUTHORITATIVE amount actually charged (j.total). `serverTotal`
+          // lets a test simulate a server total that differs from the client-side
+          // cart total shown on screen.
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true, orderId: 'ORD-TEST-001', total: serverTotal, paymentStatus: 'Not Required' }) });
         }
         if (url.indexOf('/api/customize/requests') >= 0) {
           try { captured.customizePosts.push(JSON.parse((o && o.body) || '{}')); } catch (e) { captured.customizePosts.push({}); }
@@ -241,9 +245,12 @@ async function boot({ payload, cart, hash = '#/', lang = 'en', withTracker = tru
     const puMeta = meta().find((e) => e.ev === 'Purchase');
     check('Purchase eventID equals the order id', !!puMeta && puMeta.eventId === 'ORD-TEST-001', `eventId=${puMeta && puMeta.eventId}`);
     check('Purchase carries product ids, num_items, value and EGP', !!puMeta && Array.isArray(puMeta.data.content_ids) && puMeta.data.content_ids.length >= 1 && puMeta.data.currency === 'EGP' && typeof puMeta.data.value === 'number', JSON.stringify(puMeta && puMeta.data));
-    // value must equal the order total the customer is shown (cartTotals().total)
+    // value must equal the AUTHORITATIVE server-returned total (j.total), not the
+    // client-side cart total shown on screen — the server re-prices, so its total
+    // is the amount actually charged. The default server stub returns total=999.
     const puValue = puMeta && String(puMeta.data.value);
-    check('Purchase value equals the order total shown to the customer', !!shownTotal && puValue === shownTotal.replace(/,/g, ''), `purchase=${puValue} shown=${shownTotal}`);
+    check('Purchase value equals the server-returned order total (j.total)', puValue === '999', `purchase=${puValue} serverTotal=999`);
+    check('GA4 purchase value equals the server-returned total', ga().find((e) => e.ev === 'purchase') && String(ga().find((e) => e.ev === 'purchase').data.value) === '999', `gaValue=${ga().find((e) => e.ev === 'purchase') && ga().find((e) => e.ev === 'purchase').data.value}`);
     check('GA4 purchase fired once with transaction_id and EGP', countOf(ga(), 'purchase') === 1 && ga().find((e) => e.ev === 'purchase').data.transaction_id === 'ORD-TEST-001' && ga().find((e) => e.ev === 'purchase').data.currency === 'EGP');
     // navigating to / refreshing #/success must NOT re-fire Purchase
     await t.nav('#/success/ORD-TEST-001');
@@ -286,6 +293,35 @@ async function boot({ payload, cart, hash = '#/', lang = 'en', withTracker = tru
     await wait(300);
     check('a fresh load of #/checkout fires NO Purchase', countOf(metaTrack(checkoutReloadBoot.metaCalls), 'Purchase') === 0, `count=${countOf(metaTrack(checkoutReloadBoot.metaCalls), 'Purchase')}`);
     checkoutReloadBoot.dom.window.close();
+
+    // =============================== 6c. Purchase value uses the SERVER total
+    // The server re-validates and re-prices the order; its returned total
+    // (j.total) is the amount actually charged and must be what Purchase reports,
+    // even when it DIFFERS from the client-side cart total shown on screen.
+    console.log('\n== 6c. Purchase value uses the server-returned total (not the client cart total) ==');
+    const SERVER_TOTAL = 777777; // deliberately distinct from any realistic cart total
+    const svBoot = await boot({ payload, hash: '#/checkout', cart: [cartLineFor(product)], serverTotal: SERVER_TOTAL });
+    await wait(200);
+    const svForm = svBoot.$('#checkout-form');
+    check('checkout form is rendered for the server-total test', !!svForm);
+    // read the CLIENT-side cart total shown to the customer (cartTotals().total)
+    const clientShown = (() => { const r = svBoot.$('#checkout-totals .row.total'); return r ? (String(r.textContent).match(/([\d][\d.,]*)/) || ['', ''])[1] : ''; })();
+    check('a client-side cart total is shown on the checkout', !!clientShown, `shown=${clientShown}`);
+    const clientNum = parseFloat(String(clientShown).replace(/,/g, ''));
+    check('the client cart total differs from the server-returned total', isFinite(clientNum) && clientNum !== SERVER_TOTAL, `client=${clientNum} server=${SERVER_TOTAL}`);
+    svBoot.type(svForm.querySelector('[name="fullName"]'), 'Server Total Tester');
+    svBoot.type(svForm.querySelector('[name="phone"]'), '+20 100 000 0001');
+    svBoot.type(svForm.querySelector('[name="city"]'), 'Cairo');
+    svBoot.type(svForm.querySelector('[name="address"]'), '1 Server St');
+    svBoot.submit(svForm);
+    await wait(150);
+    const svMeta = metaTrack(svBoot.metaCalls).find((e) => e.ev === 'Purchase');
+    check('Purchase fired once for the server-total test', !!svMeta, `count=${countOf(metaTrack(svBoot.metaCalls), 'Purchase')}`);
+    check('Purchase value equals the server-returned total (j.total)', !!svMeta && String(svMeta.data.value) === String(SERVER_TOTAL), `purchase=${svMeta && svMeta.data.value} server=${SERVER_TOTAL}`);
+    check('Purchase value does NOT equal the client cart total', !!svMeta && String(svMeta.data.value) !== String(clientNum), `purchase=${svMeta && svMeta.data.value} client=${clientNum}`);
+    const svGa = gaEvent(svBoot.gaCalls).find((e) => e.ev === 'purchase');
+    check('GA4 purchase value equals the server-returned total', !!svGa && String(svGa.data.value) === String(SERVER_TOTAL), `ga=${svGa && svGa.data.value} server=${SERVER_TOTAL}`);
+    svBoot.dom.window.close();
 
     // ========================================================== 7. Lead
     console.log('\n== 7. Lead / generate_lead on custom request ==');
