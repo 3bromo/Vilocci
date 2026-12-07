@@ -181,7 +181,10 @@ html[dir="rtl"] .link-all:hover svg { transform: translateX(-3px) scaleX(-1); }
    provided image, shown at its native aspect ratio (no cropping/distortion). */
 .header-logo { display: block; padding-bottom: 0; }
 .header-logo::after { display: none; }
-.header-logo .logo-img { display: block; height: 46px; width: auto; max-width: 100%; }
+/* 58px = the previous 46px plus ~26%, giving the centered emblem more
+   presence. Only the height changes — width stays `auto`, so the square
+   source asset keeps its native 1:1 aspect ratio (no stretch/crop). */
+.header-logo .logo-img { display: block; height: 58px; width: auto; max-width: 100%; }
 
 .nav { display: flex; align-items: center; gap: 36px; }
 .nav a {
@@ -1239,7 +1242,8 @@ html[dir="rtl"] .hero-copy .eyebrow::before { order: 2; }
     position: absolute; inset-block-start: 50%; inset-inline-start: 50%;
     transform: translate(-50%, -50%);
   }
-  .header-logo .logo-img { height: 34px; }
+  /* 43px = the previous 34px plus ~26%, matching the desktop bump. */
+  .header-logo .logo-img { height: 43px; }
   .nav-mobile {
     position: fixed; top: 0; left: 0; height: 100vh; width: 300px; background: #ffffff; z-index: 300;
     transform: translateX(-100%); transition: transform .3s; padding: 20px; box-shadow: var(--shadow-lg);
