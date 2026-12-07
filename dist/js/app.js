@@ -257,6 +257,8 @@
       notify(L() === 'ar' ? 'تعذرت الإضافة. يرجى المحاولة مجددًا.' : 'Unable to add. Please try again.');
       return false;
     }
+    // <-- ADD (tracking AddToCart / add_to_cart; fires only after the cart was saved)
+    if (window.vtrack) window.vtrack.addToCart(prod.id, prod.name_en, prod.price, qty || 1);
     confirmAdded(opts.button);
     if (opts.openCart === true) { openCart(); }
     notify(L() === 'ar' ? 'تمت الإضافة' : 'Added', 'gold');
@@ -2121,9 +2123,20 @@
 
     let html = '';
     const first = parts[0] || '';
+    // Tracking: a product view fires only when the product route is entered
+    // with a new slug. In-place re-renders (shape/color pick, language switch)
+    // call route() again for the SAME slug and must not re-fire ViewContent.
+    // lastProductSlug resets to null on any non-product route so returning to
+    // a product later counts as a fresh view.
+    if (first !== 'product') lastProductSlug = null;
     if (first === '' ) html = homeHTML();
     else if (first === 'product') {
-      if (parts[1] !== lastProductSlug) { state.productShape = {}; state.productQty = 1; state.productOption = 0; }
+      if (parts[1] !== lastProductSlug) {
+        state.productShape = {}; state.productQty = 1; state.productOption = 0;
+        const pv = state.data.products.find(function (x) { return x.slug === parts[1]; });
+        // <-- ADD (tracking ViewContent / view_item; safe when tracker blocked)
+        if (pv && window.vtrack) window.vtrack.viewContent(pv.id, pv.name_en, pv.price);
+      }
       lastProductSlug = parts[1];
       html = pdpHTML(parts[1]);
     }
@@ -2134,7 +2147,19 @@
     else if (first === 'fitment') html = fitmentHTML();
     else if (first === 'packages') html = packagesHTML();
     else if (first === 'customize') html = customizeHTML();
-    else if (first === 'checkout') html = checkoutHTML();
+    else if (first === 'checkout') {
+      const ct = cartTotals();
+      // <-- ADD (tracking InitiateCheckout / begin_checkout; fires once per
+      // checkout visit — vtrack.once('ic') is reset when leaving #/checkout)
+      if (ct.items.length && window.vtrack && window.vtrack.once('ic')) {
+        window.vtrack.initiateCheckout(
+          ct.items.map(function (i) { return i.productId; }),
+          ct.total,
+          ct.items.reduce(function (s, i) { return s + i.qty; }, 0)
+        );
+      }
+      html = checkoutHTML();
+    }
     else if (first === 'success') html = successHTML(parts[1] || query.id);
     else if (first === 'keyguide') html = staticHTML('keyguide');
     else if (first === 'shipping') html = staticHTML('shipping');
@@ -2728,6 +2753,9 @@
           errors: {},
           clientKey: '',
         });
+        // <-- ADD (tracking Lead / generate_lead). Fires only after the server
+        // accepted the custom request; requestId is the server-returned id.
+        if (window.vtrack) window.vtrack.lead(j.requestId);
         route();
         notify(cz('success_title'), 'gold');
         return;
@@ -3614,6 +3642,20 @@
     submitOrder(payload).then(({ ok, j }) => {
       if (ok) {
         const totals = cartTotals();
+        // <-- ADD (tracking Purchase / purchase). Fires ONLY from this success
+        // callback — i.e. once the server confirmed the order — never from the
+        // #/success render, so a refresh or language switch cannot count it again.
+        // eventID = order id; value = the AUTHORITATIVE order total in EGP returned
+        // by the server (j.total), not the client-side cart total — the server
+        // re-validates and re-prices (discount code, coating eligibility, delivery),
+        // so its returned total is the amount actually charged. No customer
+        // personal data is sent.
+        if (window.vtrack) window.vtrack.purchase(
+          j.orderId,
+          totals.items.map(i => i.productId),
+          j.total,
+          totals.items.reduce((s, i) => s + i.qty, 0)
+        );
         state.lastOrder = {
           id: j.orderId, createdAt: new Date().toISOString(), customer,
           payment, paymentStatus: j.paymentStatus || (payment === 'InstaPay' ? 'Pending Verification' : 'Not Required'),

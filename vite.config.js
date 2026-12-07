@@ -37,6 +37,8 @@ function copyStaticAssets() {
       if (existsSync('js')) copyDir('js', 'dist/js');
       if (existsSync('img')) copyDir('img', 'dist/img');
       if (existsSync('admin.html')) copyFileTo('admin.html', 'dist/admin.html');
+      if (existsSync('robots.txt')) copyFileTo('robots.txt', 'dist/robots.txt');
+      if (existsSync('sitemap.xml')) copyFileTo('sitemap.xml', 'dist/sitemap.xml');
 
       // --- public/ (Vercel static root) — kept in sync with the source files ---
       if (existsSync('index.html')) copyFileTo('index.html', 'public/index.html');
@@ -44,6 +46,8 @@ function copyStaticAssets() {
       if (existsSync('css')) copyDir('css', 'public/css');
       if (existsSync('js')) copyDir('js', 'public/js');
       if (existsSync('img')) copyDir('img', 'public/img');
+      if (existsSync('robots.txt')) copyFileTo('robots.txt', 'public/robots.txt');
+      if (existsSync('sitemap.xml')) copyFileTo('sitemap.xml', 'public/sitemap.xml');
     }
   };
 }
