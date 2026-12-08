@@ -839,6 +839,13 @@ app.post('/api/preorders', async (req, res) => {
     let resolvedShape = keyShape || '';
     if (!(p.keyShapes || []).find(sh => sh.shape === resolvedShape && sh.available)) resolvedShape = '';
     else if (!mapping.shapeAllowed(catalog.shapes, resolvedShape)) resolvedShape = '';
+    // The pre-order price is the product price (qty is fixed at 1 by this form),
+    // plus the same delivery fee the checkout applies to an order of that
+    // merchandise subtotal. Computed here — never taken from the browser — so
+    // the returned total is the authoritative amount the Purchase event reports.
+    const preorderSubtotal = p.price;
+    const deliveryFee = deliveryFeeFor(catalog.settings || {}, preorderSubtotal);
+    const total = Math.round(preorderSubtotal + deliveryFee);
     const rec = {
       id: 'PRE-' + Date.now().toString().slice(-8),
       createdAt: new Date().toISOString(),
@@ -848,7 +855,9 @@ app.post('/api/preorders', async (req, res) => {
       status: 'Pending',
     };
     await db.saveRecord('preorders', rec);
-    res.json({ ok: true, preorderId: rec.id });
+    // orderId / total are what the storefront's Purchase event needs: the
+    // server-generated id and the server-computed total (never client values).
+    res.json({ ok: true, preorderId: rec.id, orderId: rec.id, total });
   } catch (e) {
     console.error('[api/preorders]', e.message);
     res.status(500).json({ error: 'Could not save the pre-order.' });
