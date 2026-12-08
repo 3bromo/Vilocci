@@ -3363,11 +3363,45 @@
       </form>
     </div>`;
     document.body.appendChild(modal);
+    // Single-flight submission: the button is disabled before the request
+    // leaves and `inFlight` refuses any further submit until a failure
+    // restores it, so a double tap can never create two pre-orders (or two
+    // Purchase events).
+    let inFlight = false;
     modal.querySelector('#preorder-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      const f = new FormData(e.target);
+      if (inFlight) return;
+      inFlight = true;
+      const form = e.target;
+      const btn = form.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      const f = new FormData(form);
       fetch('/api/preorders', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ productId: p.id, keyShape: state.productShape[p.id]||'', customer: { fullName: f.get('fullName'), phone: f.get('phone'), city: f.get('city'), address: f.get('address') } }) })
-        .then(r => r.json()).then(res => { modal.remove(); notify(pt('order_confirmed'), 'gold'); });
+        .then(r => r.json())
+        .then(res => {
+          // Tracking Purchase / purchase — same event as the regular order flow,
+          // fired ONLY after the server accepted the pre-order. eventID = the
+          // server-generated pre-order id and value = the server-computed total
+          // (res.total), never a client-side estimate. The form opens from the
+          // product page and submits one unit of that product (qty = 1).
+          if (res && res.ok) {
+            modal.remove();
+            if (window.vtrack) window.vtrack.purchase(res.orderId, [p.id], res.total, 1);
+            notify(pt('order_confirmed'), 'gold');
+          } else {
+            // Any non-success response: keep the existing message and hand
+            // the button back so the customer can retry.
+            inFlight = false;
+            if (btn) btn.disabled = false;
+            if (res && res.error) notify(res.error);
+          }
+        })
+        .catch(() => {
+          // Network failure or a non-JSON body — Purchase must not fire;
+          // restore the button so the customer can try again.
+          inFlight = false;
+          if (btn) btn.disabled = false;
+        });
     });
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
   }
